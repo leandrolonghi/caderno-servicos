@@ -106,6 +106,7 @@ legend{font-family:var(--display);font-size:16px;text-transform:uppercase;letter
 .chkline{display:flex;align-items:center;gap:10px;font-weight:500}
 .chkline input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--accent)}
 .idphotos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (min-width:600px){.idphotos{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .idslot{display:flex;flex-direction:column;gap:6px;min-width:0}
 .idslot .lbl{font-size:14px;font-weight:600;color:var(--muted)}
 .idslot .pic{position:relative;aspect-ratio:4/3;max-width:100%;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--bg)}
@@ -1239,7 +1240,7 @@ function openSvc(id, preset = {}) {
   // a OS nova abre sem checklist: você vincula o que quiser na aba Checklist
   chk = id ? (a.checklist || []).map(x => ({ ...x, grupo: x.grupo || '', obs: x.obs || '', fotos: [...(x.fotos || [])] })) : [];
   sig = a.assinatura || null; chkPick = null; pausePick = false; kmPick = null; apEdit = null;
-  idFotos = { fotoHorimetro: a.fotoHorimetro || null, fotoChassi: a.fotoChassi || null };
+  idFotos = { fotoHorimetro: a.fotoHorimetro || null, fotoChassi: a.fotoChassi || null, fotoPrefixo: a.fotoPrefixo || null };
   fillClientSelect($('#sCliente'), a.clienteId, 'Escolha o cliente');
   fillMachSelect(a.clienteId, a.maquinaId);
   fillTipoSelect(a.tipo); fillCatSelect(a.categoria || ''); setStatus(a.status || 'aberto');
@@ -1565,7 +1566,7 @@ function renderChk() {
       EST_LBL[x.estado] && !EST.some(([v]) => v === x.estado) ? el('span', { class: 'small muted' }, EST_LBL[x.estado]) : '');
     if (assets) acts.append(el('label', { class: 'tbtn', for: `ck_f_${i}`, title: 'Foto do componente', 'aria-label': 'Foto de como o componente está' }, camIco()),
       el('input', { type: 'file', accept: 'image/*', multiple: true, id: `ck_f_${i}`, hidden: true, onchange: addFotos }));
-    acts.append(el('button', { type: 'button', class: 'x', 'aria-label': 'Remover ponto', onclick: () => { chk.splice(i, 1); renderChk(); } }, '×'));
+    acts.append(el('button', { type: 'button', class: 'x', 'aria-label': 'Remover ponto', onclick: () => { if (x.fotos.length && !confirm(`Remover "${x.item}"? As fotos dele serão apagadas.`)) return; chk.splice(i, 1); renderChk(); } }, '×'));
     const top = el('div', { class: 'ponto-top' },
       ref ? el('div', { class: 'ref', role: 'button', 'aria-label': 'Ver foto de referência', onclick: () => verFoto(ref, x.item) }, imgOf(ref, { alt: 'Referência: ' + x.item, loading: 'lazy' })) : '',
       el('div', { style: 'display:flex;flex-direction:column;gap:6px;min-width:0' }, el('b', {}, x.item), acts));
@@ -1577,7 +1578,7 @@ function renderChk() {
     if (x.estado || x.obs || x.fotos.length) p.append(el('input', { 'aria-label': 'Observação sobre ' + x.item, placeholder: x.estado === 'nok' ? 'O que está errado (obrigatório)' : 'Observação', value: x.obs, oninput: e => { x.obs = e.target.value; avisar(); } }));
     if (x.fotos.length) p.append(el('div', { class: 'photos' }, ...x.fotos.map((pid, j) => el('div', { class: 'photo' },
       imgOf(pid, { alt: `Foto ${j + 1} de ${x.item}`, loading: 'lazy' }),
-      el('button', { type: 'button', 'aria-label': 'Remover foto', onclick: () => { x.fotos.splice(j, 1); renderChk(); } }, '×')))));
+      el('button', { type: 'button', 'aria-label': 'Remover foto', onclick: () => { if (!apagarFoto()) return; x.fotos.splice(j, 1); renderChk(); } }, '×')))));
     avisar(); p.append(aviso);
     box.append(p);
   });
@@ -1868,6 +1869,8 @@ function avisarRespostas() {
 $('#btnAddPart').onclick = () => { parts.push({ desc: '', qtd: 1, valor: 0 }); renderParts(); renderTotals(); $(`#p_d_${parts.length - 1}`).focus(); };
 
 function camIco() { const t = document.createElement('template'); t.innerHTML = '<svg viewBox="0 0 24 24" class="camico"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>'; return t.content.firstChild; }
+// toda foto pede confirmação antes de ser apagada
+function apagarFoto(msg = 'Apagar esta foto?') { return confirm(msg); }
 function pickers(idBase, multiple, onchange, cls) {
   // sem "capture": o celular pergunta se quer usar a câmera ou a galeria
   const inp = el('input', { type: 'file', accept: 'image/*', multiple, id: idBase, hidden: true, onchange });
@@ -1888,10 +1891,10 @@ function renderTestes() {
       row.append(el('label', { class: 'tbtn', for: `t_g_${i}`, title: 'Tirar ou inserir foto', 'aria-label': 'Tirar ou inserir foto do teste' }, camIco()),
         el('input', { type: 'file', accept: 'image/*', multiple: true, id: `t_g_${i}`, hidden: true, onchange: addFotos }));
     } else row.append('');
-    row.append(el('button', { type: 'button', class: 'danger', style: 'min-width:44px;padding:0', 'aria-label': 'Remover teste', onclick: () => { testes.splice(i, 1); renderTestes(); } }, '×'));
+    row.append(el('button', { type: 'button', class: 'danger', style: 'min-width:44px;padding:0', 'aria-label': 'Remover teste', onclick: () => { if (x.fotos.length && !confirm('Remover este teste? As fotos dele serão apagadas.')) return; testes.splice(i, 1); renderTestes(); } }, '×'));
     const pics = el('div', { class: 'photos' }, ...x.fotos.map((pid, j) => el('div', { class: 'photo' },
       imgOf(pid, { alt: `Foto ${j + 1} do teste ${i + 1}`, loading: 'lazy' }),
-      el('button', { type: 'button', 'aria-label': 'Remover foto', onclick: () => { x.fotos.splice(j, 1); renderTestes(); } }, '×'))));
+      el('button', { type: 'button', 'aria-label': 'Remover foto', onclick: () => { if (!apagarFoto()) return; x.fotos.splice(j, 1); renderTestes(); } }, '×'))));
     box.append(el('div', { class: 'test' }, row, x.fotos.length ? pics : ''));
   });
 }
@@ -1902,7 +1905,7 @@ function renderPhotos() {
     const box = $(sel); box.replaceChildren();
     arr.forEach((pid, i) => box.append(el('div', { class: 'photo' },
       imgOf(pid, { alt: `${label} ${i + 1}`, loading: 'lazy' }),
-      el('button', { type: 'button', 'aria-label': 'Remover foto', onclick: () => { arr.splice(i, 1); renderPhotos(); } }, '×'))));
+      el('button', { type: 'button', 'aria-label': 'Remover foto', onclick: () => { if (!apagarFoto()) return; arr.splice(i, 1); renderPhotos(); } }, '×'))));
     if (assets) {
       box.append(...pickers(inputId, true, e => onPhotos(e, arr), 'addphoto'));
     }
@@ -1914,11 +1917,11 @@ function renderPhotos() {
 function renderIdPhotos() {
   svcAuto.kick();
   const box = $('#idPhotos'); box.replaceChildren();
-  for (const [key, label] of [['fotoHorimetro', 'Foto do horímetro'], ['fotoChassi', 'Foto do chassi / plaqueta']]) {
+  for (const [key, label] of [['fotoHorimetro', 'Foto do horímetro'], ['fotoChassi', 'Foto do chassi / plaqueta'], ['fotoPrefixo', 'Foto do nº de prefixo']]) {
     const slot = el('div', { class: 'idslot' }, el('span', { class: 'lbl' }, label));
     if (idFotos[key]) {
       slot.append(el('div', { class: 'pic' }, imgOf(idFotos[key], { alt: label }),
-        el('button', { type: 'button', onclick: () => { idFotos[key] = null; renderIdPhotos(); } }, 'Trocar')));
+        el('button', { type: 'button', onclick: () => { if (!apagarFoto(`Apagar a ${label.toLowerCase()}?`)) return; idFotos[key] = null; renderIdPhotos(); } }, 'Trocar')));
     } else if (assets) {
       slot.append(el('div', { class: 'add' }, ...pickers('in_' + key, false, async e => {
         const f = e.target.files[0]; if (!f) return;
@@ -1962,7 +1965,7 @@ async function saveSvc(close, silent) {
     testes: testes.filter(x => x.desc.trim() || x.fotos.length).map(x => ({ desc: x.desc.trim(), fotos: x.fotos })),
     descricao: $('#sDesc').value.trim(), recomendacao: $('#sObsCli').value.trim(),
     pecas: parts.filter(p => (p.desc || '').trim() || n(p.valor)).map(p => ({ desc: (p.desc || '').trim(), qtd: n(p.qtd), valor: n(p.valor), ...(p.materialId && { materialId: p.materialId, custo: n(p.custo) }) })),
-    fotos: photos, fotoHorimetro: idFotos.fotoHorimetro, fotoChassi: idFotos.fotoChassi, apontamentos: apont, checklist: chk.map(x => ({ grupo: x.grupo || '', item: x.item, ref: chkRef(x), estado: x.estado || '', obs: (x.obs || '').trim(), fotos: x.fotos || [] })), assinatura: sig, orcamento: orc ? { horas: n(orc.horas) || '', km: n(orc.km) || '', itens: (orc.itens || []).filter(p => (p.desc || '').trim() || n(p.valor)).map(p => ({ desc: (p.desc || '').trim(), qtd: n(p.qtd), valor: n(p.valor) })), obs: (orc.obs || '').trim(), ...(orc.enviado && { enviado: orc.enviado }), ...(orc.copiado && { copiado: orc.copiado }) } : null, atualizadoEm: Date.now() };
+    fotos: photos, fotoHorimetro: idFotos.fotoHorimetro, fotoChassi: idFotos.fotoChassi, fotoPrefixo: idFotos.fotoPrefixo || null, apontamentos: apont, checklist: chk.map(x => ({ grupo: x.grupo || '', item: x.item, ref: chkRef(x), estado: x.estado || '', obs: (x.obs || '').trim(), fotos: x.fotos || [] })), assinatura: sig, orcamento: orc ? { horas: n(orc.horas) || '', km: n(orc.km) || '', itens: (orc.itens || []).filter(p => (p.desc || '').trim() || n(p.valor)).map(p => ({ desc: (p.desc || '').trim(), qtd: n(p.qtd), valor: n(p.valor) })), obs: (orc.obs || '').trim(), ...(orc.enviado && { enviado: orc.enviado }), ...(orc.copiado && { copiado: orc.copiado }) } : null, atualizadoEm: Date.now() };
   if (!prev.criadoEm) data.criadoEm = Date.now();
   if (!prev.numero) data.numero = Math.max(0, ...Object.values(atend).map(a => a.numero || 0)) + 1;
   if (data.status === 'faturado' && !prev.faturadoEm) data.faturadoEm = Date.now();
@@ -2230,7 +2233,8 @@ async function buildPdf(a, orc = false) {
       : `Para aprovar ou recusar, acesse o portal: ${portalUrl(a.id)}`, 9);
     return rodape();
   }
-  if (a.fotoHorimetro || a.fotoChassi) await photos([a.fotoHorimetro, a.fotoChassi].filter(Boolean), [a.fotoHorimetro && 'Horímetro', a.fotoChassi && 'Chassi / plaqueta'].filter(Boolean));
+  const fotosId = [[a.fotoHorimetro, 'Horímetro'], [a.fotoChassi, 'Chassi / plaqueta'], [a.fotoPrefixo, 'Número de prefixo']].filter(x => x[0]);
+  if (fotosId.length) await photos(fotosId.map(x => x[0]), fotosId.map(x => x[1]));
 
   if (a.problema || (a.fotosProblema || []).length) { heading(a.categoria ? `Falha · ${a.categoria}` : 'Falha'); if (a.problema) para(a.problema); await photos(a.fotosProblema || []); }
   if (a.causa) { heading('Causa'); para(a.causa); }
@@ -3729,7 +3733,7 @@ function renderGasto(body, id) {
       mexerGasto(id, x => { x.foto = tipo === 'foto' ? up : null; x.arquivo = tipo === 'foto' ? null : up; x.arquivoNome = tipo === 'foto' ? '' : (f.name || 'nota'); }, g);
     } catch (err) { toast((tipo === 'foto' ? 'A foto não foi enviada: ' : 'O arquivo não foi enviado: ') + (err.message || err.code)); }
   };
-  const tirar = () => { g.foto = null; g.arquivo = null; g.arquivoNome = ''; delete notaOrig[id]; drawFoto(); save(); };
+  const tirar = () => { if (!confirm(g.foto ? 'Apagar a foto da nota?' : 'Apagar o arquivo da nota?')) return; g.foto = null; g.arquivo = null; g.arquivoNome = ''; delete notaOrig[id]; drawFoto(); save(); };
   const drawFoto = () => {
     foto.replaceChildren();
     if (g.foto) foto.append(el('div', { class: 'photo' }, CS.imgOf(g.foto, { alt: 'Comprovante' }), el('button', { type: 'button', onclick: tirar }, 'Tirar')));
